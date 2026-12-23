@@ -3,6 +3,9 @@ import mongoose from 'mongoose';
 import { auth } from '../config/auth.js';
 import { User } from '../models/User.js';
 import { isUserRole, type AuthenticatedUser, type UserRole } from '../types/auth.js';
+// Side-effect type import: ensures the Express Request augmentation is loaded
+// even when Vercel compiles files in isolation.
+import type {} from '../types/express.js';
 import { AppError } from '../utils/AppError.js';
 
 const AUTHENTICATION_REQUIRED_MESSAGE = 'Authentication required. Provide a valid Bearer token.';

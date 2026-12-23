@@ -1,4 +1,7 @@
 import type { RequestHandler } from 'express';
+// Side-effect type import: ensures the Express Request augmentation is loaded
+// even when Vercel compiles files in isolation.
+import type {} from '../types/express.js';
 
 /**
  * GET /api/auth/me

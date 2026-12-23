@@ -1,4 +1,4 @@
-import type { AuthenticatedUser } from './auth.js';
+import type { AuthUser } from './auth.js';
 
 declare global {
   namespace Express {
@@ -7,7 +7,7 @@ declare global {
        * Authenticated user attached by the `verifyToken` middleware.
        * Populated from the verified JWT subject and the current database record.
        */
-      user?: AuthenticatedUser;
+      user?: AuthUser;
     }
   }
 }

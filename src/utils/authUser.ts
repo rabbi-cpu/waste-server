@@ -1,5 +1,8 @@
 import type { Request } from 'express';
 import type { AuthenticatedUser } from '../types/auth.js';
+// Side-effect type import: ensures the Express Request augmentation is loaded
+// even when Vercel compiles files in isolation.
+import type {} from '../types/express.js';
 import { AppError } from './AppError.js';
 
 const AUTHENTICATION_REQUIRED_MESSAGE = 'Authentication required. Provide a valid Bearer token.';

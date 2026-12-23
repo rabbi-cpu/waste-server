@@ -17,6 +17,9 @@ import paymentRouter from './routes/payment.routes.js';
 import profileRouter from './routes/profile.routes.js';
 import publicRouter from './routes/public.routes.js';
 import uploadRouter from './routes/upload.routes.js';
+// Side-effect type import: ensures the Express Request augmentation is loaded
+// even when Vercel compiles files in isolation.
+import type {} from './types/express.js';
 
 const app = express();
 
