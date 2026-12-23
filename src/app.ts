@@ -1,10 +1,15 @@
 import { toNodeHandler } from 'better-auth/node';
 import cors from 'cors';
-import express, { type Request, type Response } from 'express';
+import express, {
+  type NextFunction,
+  type Request,
+  type Response,
+} from 'express';
 import helmet from 'helmet';
 import morgan from 'morgan';
-import { auth } from './config/auth.js';
+import { getAuth } from './config/auth.js';
 import { env } from './config/env.js';
+import { ensureInitialized } from './config/init.js';
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler.js';
 import { handleStripeWebhook } from './controllers/payment.controller.js';
 import adminRouter from './routes/admin.routes.js';
@@ -45,13 +50,61 @@ if (env.NODE_ENV !== 'test') {
   app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 }
 
+// Root and health endpoints stay dependency-free so uptime checks and the
+// deployed root URL always return a clean 200 response.
+app.get('/', (_req: Request, res: Response) => {
+  res.status(200).json({
+    success: true,
+    status: 'ok',
+    service: 'smart-waste-collection-api',
+    message: 'Smart Waste Collection API',
+    timestamp: new Date().toISOString(),
+  });
+});
+
+app.get('/api/health', (_req: Request, res: Response) => {
+  res.status(200).json({
+    success: true,
+    status: 'ok',
+    service: 'smart-waste-collection-api',
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime(),
+  });
+});
+
+// On Vercel Serverless, `src/server.ts` startup does not run before requests.
+// Lazily establish the cached Mongoose + Better Auth MongoDB connections for
+// every non-health request before it reaches auth or application routes.
+app.use((_req: Request, _res: Response, next: NextFunction) => {
+  void ensureInitialized()
+    .then(() => {
+      next();
+    })
+    .catch((error: unknown) => {
+      next(error);
+    });
+});
+
+// Better Auth is constructed lazily once its MongoDB client is connected. The
+// node handler wrapper is cached and created on first auth request.
+let authNodeHandler: ReturnType<typeof toNodeHandler> | undefined;
+
 // Express-owned auth routes (GET /api/auth/me) must be registered before the
 // Better Auth catch-all, otherwise Better Auth's handler would swallow them.
 app.use('/api/auth', authTestRouter);
 
 // Mount Better Auth BEFORE express.json()/urlencoded() so it can read the raw
 // request stream and handle its own body parsing. Express 5 wildcard syntax.
-app.all('/api/auth/*splat', toNodeHandler(auth));
+app.all('/api/auth/*splat', (req: Request, res: Response, next: NextFunction) => {
+  void Promise.resolve()
+    .then(() => {
+      authNodeHandler ??= toNodeHandler(getAuth());
+      return authNodeHandler(req, res);
+    })
+    .catch((error: unknown) => {
+      next(error);
+    });
+});
 
 // Stripe webhook needs the raw request body for signature verification, so it
 // MUST be registered BEFORE express.json()/urlencoded().
@@ -76,16 +129,6 @@ app.use('/api/customer', customerRouter);
 app.use('/api/operator', operatorRouter);
 app.use('/api/payments', paymentRouter);
 app.use('/api/ai', aiRouter);
-
-app.get('/api/health', (_req: Request, res: Response) => {
-  res.status(200).json({
-    success: true,
-    status: 'ok',
-    service: 'smart-waste-collection-api',
-    timestamp: new Date().toISOString(),
-    uptime: process.uptime(),
-  });
-});
 
 // 404 handler and centralized error handler must be registered last.
 app.use(notFoundHandler);

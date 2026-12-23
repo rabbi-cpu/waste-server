@@ -24,12 +24,27 @@ const envSchema = z.object({
     .string()
     .min(32, 'BETTER_AUTH_SECRET must be at least 32 characters long'),
   BETTER_AUTH_URL: z.url({ message: 'BETTER_AUTH_URL must be a valid URL' }),
-  GOOGLE_CLIENT_ID: z.string().min(1, 'GOOGLE_CLIENT_ID is required'),
-  GOOGLE_CLIENT_SECRET: z.string().min(1, 'GOOGLE_CLIENT_SECRET is required'),
+  GOOGLE_CLIENT_ID: z.preprocess(
+    emptyToUndefined,
+    z.string().trim().min(1, 'GOOGLE_CLIENT_ID cannot be blank when provided').optional(),
+  ),
+  GOOGLE_CLIENT_SECRET: z.preprocess(
+    emptyToUndefined,
+    z.string().trim().min(1, 'GOOGLE_CLIENT_SECRET cannot be blank when provided').optional(),
+  ),
 
-  CLOUDINARY_CLOUD_NAME: z.string().min(1, 'CLOUDINARY_CLOUD_NAME is required'),
-  CLOUDINARY_API_KEY: z.string().min(1, 'CLOUDINARY_API_KEY is required'),
-  CLOUDINARY_API_SECRET: z.string().min(1, 'CLOUDINARY_API_SECRET is required'),
+  CLOUDINARY_CLOUD_NAME: z.preprocess(
+    emptyToUndefined,
+    z.string().trim().min(1, 'CLOUDINARY_CLOUD_NAME cannot be blank when provided').optional(),
+  ),
+  CLOUDINARY_API_KEY: z.preprocess(
+    emptyToUndefined,
+    z.string().trim().min(1, 'CLOUDINARY_API_KEY cannot be blank when provided').optional(),
+  ),
+  CLOUDINARY_API_SECRET: z.preprocess(
+    emptyToUndefined,
+    z.string().trim().min(1, 'CLOUDINARY_API_SECRET cannot be blank when provided').optional(),
+  ),
 
   // Optional at boot so the server can start without AI configured; the AI
   // endpoint returns a clean 503 when the key is missing.
@@ -42,9 +57,22 @@ const envSchema = z.object({
     z.string().trim().min(1, 'GEMINI_MODEL cannot be blank').default('gemini-2.5-flash'),
   ),
 
-  STRIPE_SECRET_KEY: z.string().min(1, 'STRIPE_SECRET_KEY is required'),
-  STRIPE_WEBHOOK_SECRET: z.string().min(1, 'STRIPE_WEBHOOK_SECRET is required'),
-  STRIPE_PUBLISHABLE_KEY: z.string().min(1, 'STRIPE_PUBLISHABLE_KEY is required'),
+  STRIPE_SECRET_KEY: z.preprocess(
+    emptyToUndefined,
+    z.string().trim().min(1, 'STRIPE_SECRET_KEY cannot be blank when provided').optional(),
+  ),
+  STRIPE_WEBHOOK_SECRET: z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .trim()
+      .min(1, 'STRIPE_WEBHOOK_SECRET cannot be blank when provided')
+      .optional(),
+  ),
+  STRIPE_PUBLISHABLE_KEY: z.preprocess(
+    emptyToUndefined,
+    z.string().trim().min(1, 'STRIPE_PUBLISHABLE_KEY cannot be blank when provided').optional(),
+  ),
 
   // Initial admin account used by `npm run seed:admin` (dev defaults live in the seed script).
   ADMIN_NAME: z.preprocess(

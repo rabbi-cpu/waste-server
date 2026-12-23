@@ -13,8 +13,19 @@ const CONNECTION_OPTIONS = {
 // `mongodb+srv://` SRV record (e.g. a local stub resolver refusing queries).
 const DNS_FALLBACK_SERVERS = ['8.8.8.8', '1.1.1.1'] as const;
 
-let dnsSetup: Promise<void> | undefined;
-let dnsSetupUri: string | undefined;
+interface DbGlobalState {
+  dnsSetup?: Promise<void>;
+  dnsSetupUri?: string;
+  connectPromise?: Promise<typeof mongoose>;
+  connectUri?: string;
+}
+
+// Cache initialization state on globalThis so Vercel's warm serverless
+// instances reuse the same connection/promise even if modules are reloaded.
+const globalForDb = globalThis as typeof globalThis & {
+  __smartWasteDbState?: DbGlobalState;
+};
+const dbState = (globalForDb.__smartWasteDbState ??= {});
 
 function extractSrvHost(uri: string): string | undefined {
   const match = /^mongodb\+srv:\/\/(?:[^@/]*@)?([^/?]+)/i.exec(uri);
@@ -54,31 +65,38 @@ async function resolveSrvWithFallback(host: string | undefined): Promise<void> {
  * `node:dns`.
  */
 export function configureMongoDns(uri: string = env.MONGODB_URI): Promise<void> {
-  if (dnsSetup && dnsSetupUri === uri) {
-    return dnsSetup;
+  if (dbState.dnsSetup && dbState.dnsSetupUri === uri) {
+    return dbState.dnsSetup;
   }
 
-  dnsSetupUri = uri;
-  dnsSetup = resolveSrvWithFallback(extractSrvHost(uri)).catch((error: unknown) => {
-    dnsSetup = undefined;
-    dnsSetupUri = undefined;
+  dbState.dnsSetupUri = uri;
+  const setup = resolveSrvWithFallback(extractSrvHost(uri)).catch((error: unknown) => {
+    if (dbState.dnsSetup === setup) {
+      dbState.dnsSetup = undefined;
+      dbState.dnsSetupUri = undefined;
+    }
     throw error;
   });
+  dbState.dnsSetup = setup;
 
-  return dnsSetup;
+  return setup;
 }
 
 /**
- * Connects to MongoDB. Safe to call when a connection is already established.
+ * Connects to MongoDB. Safe to call concurrently: the in-flight connection
+ * promise is cached globally and reused by every request/function invocation.
  */
-export async function connectDB(uri: string = env.MONGODB_URI): Promise<typeof mongoose> {
+export function connectDB(uri: string = env.MONGODB_URI): Promise<typeof mongoose> {
   if (mongoose.connection.readyState === 1) {
-    return mongoose;
+    return Promise.resolve(mongoose);
   }
 
-  try {
-    await configureMongoDns(uri);
+  if (dbState.connectPromise && dbState.connectUri === uri) {
+    return dbState.connectPromise;
+  }
 
+  const connectionPromise = (async () => {
+    await configureMongoDns(uri);
     const connection = await mongoose.connect(uri, CONNECTION_OPTIONS);
 
     console.info(
@@ -86,19 +104,32 @@ export async function connectDB(uri: string = env.MONGODB_URI): Promise<typeof m
     );
 
     return connection;
-  } catch (error) {
+  })();
+
+  dbState.connectPromise = connectionPromise;
+  dbState.connectUri = uri;
+
+  void connectionPromise.catch((error: unknown) => {
+    if (dbState.connectPromise === connectionPromise) {
+      dbState.connectPromise = undefined;
+      dbState.connectUri = undefined;
+    }
     console.error(
       '[database] MongoDB connection failed:',
       error instanceof Error ? error.message : error,
     );
-    throw error;
-  }
+  });
+
+  return connectionPromise;
 }
 
 /**
  * Closes the active MongoDB connection, if any.
  */
 export async function disconnectDB(): Promise<void> {
+  dbState.connectPromise = undefined;
+  dbState.connectUri = undefined;
+
   if (mongoose.connection.readyState === 0) {
     return;
   }

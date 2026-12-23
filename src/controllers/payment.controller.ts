@@ -2,7 +2,7 @@ import type { RequestHandler } from 'express';
 import { ObjectId } from 'mongodb';
 import type Stripe from 'stripe';
 import { env } from '../config/env.js';
-import { stripe } from '../config/stripe.js';
+import { getStripe } from '../config/stripe.js';
 import { Payment } from '../models/Payment.js';
 import {
   createCheckoutSession,
@@ -64,12 +64,14 @@ export const handleStripeWebhook: RequestHandler = async (req, res, next) => {
 
     let event: Stripe.Event;
 
+    const webhookSecret = env.STRIPE_WEBHOOK_SECRET;
+
+    if (!webhookSecret) {
+      throw new AppError('Stripe webhooks are not configured on this server.', 503);
+    }
+
     try {
-      event = stripe.webhooks.constructEvent(
-        rawBody,
-        signatureHeader,
-        env.STRIPE_WEBHOOK_SECRET,
-      );
+      event = getStripe().webhooks.constructEvent(rawBody, signatureHeader, webhookSecret);
     } catch (error) {
       console.warn(
         '[stripe] Webhook signature verification failed:',
@@ -105,7 +107,7 @@ export const verifyCheckoutSession = asyncHandler(async (req, res) => {
   let session: Stripe.Checkout.Session;
 
   try {
-    session = await stripe.checkout.sessions.retrieve(sessionId);
+    session = await getStripe().checkout.sessions.retrieve(sessionId);
   } catch (error) {
     throw normalizeStripeError(
       error,

@@ -1,6 +1,6 @@
 import { ObjectId } from 'mongodb';
 import type { QueryFilter } from 'mongoose';
-import { auth, authDb } from '../../config/auth.js';
+import { authDb, getAuth } from '../../config/auth.js';
 import { CollectionRequest } from '../../models/CollectionRequest.js';
 import { User, type IUser } from '../../models/User.js';
 import {
@@ -88,7 +88,7 @@ export const createOperator = asyncHandler(async (req, res) => {
 
   let userId: string;
   try {
-    const signUpResult = await auth.api.signUpEmail({
+    const signUpResult = await getAuth().api.signUpEmail({
       body: {
         name: body.name,
         email: body.email,

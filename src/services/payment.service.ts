@@ -2,7 +2,7 @@ import type { HydratedDocument } from 'mongoose';
 import { ObjectId } from 'mongodb';
 import type Stripe from 'stripe';
 import { env } from '../config/env.js';
-import { stripe } from '../config/stripe.js';
+import { getStripe } from '../config/stripe.js';
 import {
   CollectionRequest,
   Payment,
@@ -181,6 +181,8 @@ export async function createCheckoutSession(
   const baseUrl = normalizeClientUrl();
 
   let session: Stripe.Checkout.Session;
+
+  const stripe = getStripe();
 
   try {
     session = await stripe.checkout.sessions.create({

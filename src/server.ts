@@ -1,14 +1,14 @@
 import http, { type Server } from 'node:http';
-import { connectDB, disconnectDB } from './config/db.js';
+import app from './app.js';
+import { closeAuthDB } from './config/auth.js';
+import { disconnectDB } from './config/db.js';
 import { env } from './config/env.js';
+import { ensureInitialized } from './config/init.js';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
+const isVercel = process.env.VERCEL === '1';
 
-// `server`, `closeAuthDB`, and the app are created only after MongoDB is
-// connected, so this module deliberately avoids static imports of `app.js`
-// and `config/auth.js`.
 let server: Server | undefined;
-let closeAuthDB: (() => Promise<void>) | undefined;
 let isShuttingDown = false;
 
 function shutdown(reason: string, exitCode = 0): void {
@@ -34,7 +34,7 @@ function shutdown(reason: string, exitCode = 0): void {
     }
 
     try {
-      await closeAuthDB?.();
+      await closeAuthDB();
     } catch (error) {
       console.error('[server] Error while closing the Better Auth MongoDB client:', error);
       finalExitCode = 1;
@@ -65,39 +65,17 @@ function shutdown(reason: string, exitCode = 0): void {
   server.closeIdleConnections();
 }
 
-process.on('SIGINT', () => shutdown('SIGINT'));
-process.on('SIGTERM', () => shutdown('SIGTERM'));
-
-process.on('unhandledRejection', (reason) => {
-  console.error('[server] Unhandled promise rejection:', reason);
-  shutdown('unhandledRejection', 1);
-});
-
-process.on('uncaughtException', (error) => {
-  console.error('[server] Uncaught exception:', error);
-  shutdown('uncaughtException', 1);
-});
-
 async function start(): Promise<void> {
-  // 1. Connect Mongoose first. `connectDB` also validates the SRV DNS record
-  //    and falls back to public resolvers if the system resolver refuses.
-  await connectDB();
-  if (isShuttingDown) {
+  // Vercel invokes the exported Express app as a serverless handler; never
+  // bind a port there (`src/server.ts` startup code is not run by requests).
+  if (isVercel) {
     return;
   }
 
-  // 2. Evaluate `config/auth.ts` only now: it connects its native MongoDB
-  //    client before constructing Better Auth, which creates indexes as soon
-  //    as its adapter is built.
-  const authModule = await import('./config/auth.js');
-  closeAuthDB = authModule.closeAuthDB;
-  if (isShuttingDown) {
-    return;
-  }
-
-  // 3. Import the Express app last, once both MongoDB clients are ready.
-  const { default: app } = await import('./app.js');
-  if (isShuttingDown) {
+  // Lazily connects Mongoose + Better Auth's native MongoDB client and builds
+  // the Better Auth instance, using the same cached helper as serverless.
+  await ensureInitialized();
+  if (isShuttingDown || isVercel) {
     return;
   }
 
@@ -116,7 +94,27 @@ async function start(): Promise<void> {
   });
 }
 
-start().catch((error: unknown) => {
-  console.error('[server] Failed to start server:', error);
-  process.exit(1);
-});
+if (!isVercel) {
+  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+
+  process.on('unhandledRejection', (reason) => {
+    console.error('[server] Unhandled promise rejection:', reason);
+    shutdown('unhandledRejection', 1);
+  });
+
+  process.on('uncaughtException', (error) => {
+    console.error('[server] Uncaught exception:', error);
+    shutdown('uncaughtException', 1);
+  });
+
+  start().catch((error: unknown) => {
+    console.error('[server] Failed to start server:', error);
+    process.exit(1);
+  });
+}
+
+// Also expose the Express handler as the default export so platforms that
+// import an entry module (instead of executing it as a long-running server)
+// can invoke the app directly. DB/auth init still happens lazily per request.
+export default app;

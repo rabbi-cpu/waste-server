@@ -55,14 +55,18 @@ async function seedAdmin(): Promise<void> {
 
   const { name, email, password, usingDefaultPassword } = config;
 
-  const [{ auth, authDb, closeAuthDB }, { connectDB, disconnectDB }, { User }] = await Promise.all([
+  const [
+    { authDb, closeAuthDB, connectAuthDB, getAuth },
+    { connectDB, disconnectDB },
+    { User },
+  ] = await Promise.all([
     import('../config/auth.js'),
     import('../config/db.js'),
     import('../models/User.js'),
   ]);
 
   try {
-    await connectDB();
+    await Promise.all([connectDB(), connectAuthDB()]);
 
     const existingUser = await User.findOne({ email }).select('email role isActive').lean();
 
@@ -80,7 +84,7 @@ async function seedAdmin(): Promise<void> {
     // Use Better Auth's own sign-up API so the password is hashed with its
     // configured algorithm and the linked credential `account` record is
     // created exactly as a normal registration would create it.
-    const signUpResult = await auth.api.signUpEmail({
+    const signUpResult = await getAuth().api.signUpEmail({
       body: { name, email, password },
     });
 

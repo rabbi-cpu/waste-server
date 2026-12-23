@@ -1,6 +1,6 @@
 import type { RequestHandler } from 'express';
 import mongoose from 'mongoose';
-import { auth } from '../config/auth.js';
+import { getAuth } from '../config/auth.js';
 import { User } from '../models/User.js';
 import { isUserRole, type AuthenticatedUser, type UserRole } from '../types/auth.js';
 // Side-effect type import: ensures the Express Request augmentation is loaded
@@ -35,7 +35,7 @@ export function extractBearerToken(header: string | undefined): string | null {
  * token subject (the Better Auth user id).
  */
 async function getUserIdFromToken(token: string): Promise<string | null> {
-  const { payload } = await auth.api.verifyJWT({
+  const { payload } = await getAuth().api.verifyJWT({
     body: { token },
   });
 

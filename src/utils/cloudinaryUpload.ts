@@ -1,4 +1,8 @@
-import { cloudinary } from '../config/cloudinary.js';
+import {
+  cloudinary,
+  ensureCloudinaryConfigured,
+  isCloudinaryConfigured,
+} from '../config/cloudinary.js';
 import { AppError } from './AppError.js';
 
 export interface UploadImageOptions {
@@ -28,6 +32,8 @@ export function uploadToCloudinary(
   if (!buffer || buffer.length === 0) {
     return Promise.reject(new AppError('Cannot upload an empty image file.', 400));
   }
+
+  ensureCloudinaryConfigured();
 
   return new Promise<UploadedImage>((resolve, reject) => {
     const uploadOptions: Record<string, unknown> = {
@@ -124,11 +130,12 @@ export async function deleteCloudinaryImage(
   }
 
   const publicId = extractCloudinaryPublicId(imageUrlOrPublicId);
-  if (!publicId) {
+  if (!publicId || !isCloudinaryConfigured()) {
     return;
   }
 
   try {
+    ensureCloudinaryConfigured();
     const result = await cloudinary.uploader.destroy(publicId, {
       resource_type: 'image',
       invalidate: true,
