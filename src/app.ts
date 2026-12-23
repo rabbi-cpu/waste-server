@@ -26,13 +26,10 @@ import uploadRouter from './routes/upload.routes.js';
 // Side-effect type import: ensures the Express Request augmentation is loaded
 // even when Vercel compiles files in isolation.
 import type {} from './types/express.js';
-
 const app = express();
-
 // Trust the first reverse-proxy hop (Vercel/Render/Railway/Nginx) so Express
 // and Better Auth see the original HTTPS protocol/IP from X-Forwarded-*.
 app.set('trust proxy', 1);
-
 app.disable('x-powered-by');
 
 // Security, CORS, and request logging middleware. These do not consume the
