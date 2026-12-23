@@ -5,6 +5,7 @@ import { MongoClient } from 'mongodb';
 import { USER_ROLES } from '../types/auth.js';
 import { configureMongoDns } from './db.js';
 import { env } from './env.js';
+import { allowedOrigins } from './origins.js';
 
 interface AuthGlobalState {
   mongoClient?: MongoClient;
@@ -35,11 +36,32 @@ function createAuth() {
   const googleClientId = env.GOOGLE_CLIENT_ID;
   const googleClientSecret = env.GOOGLE_CLIENT_SECRET;
 
+  // Cross-site frontend/backend deployments need SameSite=None; Secure cookies.
+  // Use them on production or any HTTPS BETTER_AUTH_URL; local HTTP dev keeps
+  // Lax cookies so browsers accept them.
+  const useCrossSiteCookies =
+    env.NODE_ENV === 'production' || env.BETTER_AUTH_URL.startsWith('https://');
+
   return betterAuth({
     baseURL: env.BETTER_AUTH_URL,
     secret: env.BETTER_AUTH_SECRET,
     database: mongodbAdapter(authDb),
-    trustedOrigins: [env.CLIENT_URL],
+    trustedOrigins: [...allowedOrigins],
+
+    advanced: {
+      defaultCookieAttributes: useCrossSiteCookies
+        ? {
+            sameSite: 'none',
+            secure: true,
+            httpOnly: true,
+            partitioned: true,
+          }
+        : {
+            sameSite: 'lax',
+            secure: false,
+            httpOnly: true,
+          },
+    },
 
     emailAndPassword: {
       enabled: true,

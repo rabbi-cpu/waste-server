@@ -10,6 +10,7 @@ import morgan from 'morgan';
 import { getAuth } from './config/auth.js';
 import { env } from './config/env.js';
 import { ensureInitialized } from './config/init.js';
+import { allowedOrigins } from './config/origins.js';
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler.js';
 import { handleStripeWebhook } from './controllers/payment.controller.js';
 import adminRouter from './routes/admin.routes.js';
@@ -28,10 +29,9 @@ import type {} from './types/express.js';
 
 const app = express();
 
-// Respect the reverse proxy (Render, Railway, Nginx, etc.) in production.
-if (env.NODE_ENV === 'production') {
-  app.set('trust proxy', 1);
-}
+// Trust the first reverse-proxy hop (Vercel/Render/Railway/Nginx) so Express
+// and Better Auth see the original HTTPS protocol/IP from X-Forwarded-*.
+app.set('trust proxy', 1);
 
 app.disable('x-powered-by');
 
@@ -40,7 +40,8 @@ app.disable('x-powered-by');
 app.use(helmet());
 app.use(
   cors({
-    origin: env.CLIENT_URL,
+    // Explicit origin allow-list (never `*` with credentials enabled).
+    origin: [...allowedOrigins],
     credentials: true,
   }),
 );
