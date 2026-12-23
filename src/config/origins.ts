@@ -50,11 +50,29 @@ export const allowedOrigins: readonly string[] = Array.from(
   ),
 );
 
+/** Wildcard pattern supported natively by Better Auth. */
+export const VERCEL_TRUSTED_ORIGIN_PATTERN = 'https://*.vercel.app';
+
+const VERCEL_APP_ORIGIN = /^https:\/\/(?:[a-z0-9-]+\.)+vercel\.app$/i;
+
+/**
+ * Allows any HTTPS Vercel deployment/preview origin (`https://*.vercel.app`)
+ * in addition to the explicit frontend origin allow-list.
+ */
+export function isVercelAppOrigin(origin: string): boolean {
+  const normalized = normalizeOrigin(origin);
+  return normalized !== null && VERCEL_APP_ORIGIN.test(normalized);
+}
+
 export function isAllowedOrigin(origin: string | undefined): boolean {
   if (!origin) {
     return true;
   }
 
   const normalized = normalizeOrigin(origin);
-  return normalized !== null && allowedOrigins.includes(normalized);
+  if (!normalized) {
+    return false;
+  }
+
+  return allowedOrigins.includes(normalized) || isVercelAppOrigin(normalized);
 }

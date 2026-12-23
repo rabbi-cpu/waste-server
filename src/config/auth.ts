@@ -5,7 +5,7 @@ import { MongoClient } from 'mongodb';
 import { USER_ROLES } from '../types/auth.js';
 import { configureMongoDns } from './db.js';
 import { env } from './env.js';
-import { allowedOrigins } from './origins.js';
+import { allowedOrigins, VERCEL_TRUSTED_ORIGIN_PATTERN } from './origins.js';
 
 interface AuthGlobalState {
   mongoClient?: MongoClient;
@@ -37,16 +37,18 @@ function createAuth() {
   const googleClientSecret = env.GOOGLE_CLIENT_SECRET;
 
   // Cross-site frontend/backend deployments need SameSite=None; Secure cookies.
-  // Use them on production or any HTTPS BETTER_AUTH_URL; local HTTP dev keeps
-  // Lax cookies so browsers accept them.
+  // Vercel and production always use them; local HTTP dev keeps Lax cookies.
   const useCrossSiteCookies =
-    env.NODE_ENV === 'production' || env.BETTER_AUTH_URL.startsWith('https://');
+    process.env.VERCEL === '1' ||
+    process.env.NODE_ENV === 'production' ||
+    env.NODE_ENV === 'production' ||
+    env.BETTER_AUTH_URL.startsWith('https://');
 
   return betterAuth({
     baseURL: env.BETTER_AUTH_URL,
     secret: env.BETTER_AUTH_SECRET,
     database: mongodbAdapter(authDb),
-    trustedOrigins: [...allowedOrigins],
+    trustedOrigins: [...allowedOrigins, VERCEL_TRUSTED_ORIGIN_PATTERN],
 
     advanced: {
       defaultCookieAttributes: useCrossSiteCookies

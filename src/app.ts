@@ -10,7 +10,7 @@ import morgan from 'morgan';
 import { getAuth } from './config/auth.js';
 import { env } from './config/env.js';
 import { ensureInitialized } from './config/init.js';
-import { allowedOrigins } from './config/origins.js';
+import { isAllowedOrigin } from './config/origins.js';
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler.js';
 import { handleStripeWebhook } from './controllers/payment.controller.js';
 import adminRouter from './routes/admin.routes.js';
@@ -37,8 +37,14 @@ app.disable('x-powered-by');
 app.use(helmet());
 app.use(
   cors({
-    // Explicit origin allow-list (never `*` with credentials enabled).
-    origin: [...allowedOrigins],
+    // Dynamic explicit allow-list (never `*` with credentials enabled).
+    origin: (origin, callback) => {
+      if (isAllowedOrigin(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(null, false);
+    },
     credentials: true,
   }),
 );
