@@ -41,10 +41,11 @@ function createAuth() {
 
   // Production/Vercel deployments are served over HTTPS across domains, so
   // cookies must be SameSite=None; Secure. Local HTTP dev uses Lax.
-  const isProd =
-    process.env.NODE_ENV === 'production' ||
-    env.NODE_ENV === 'production' ||
-    process.env.VERCEL === '1';
+  const isProd = process.env.NODE_ENV === 'production' || process.env.VERCEL === '1';
+
+  // Better Auth expects a base URL without a trailing slash when building
+  // OAuth callback/redirect URLs.
+  const baseURL = env.BETTER_AUTH_URL.replace(/\/+$/, '');
 
   // The explicit required origins plus any additional configured frontend
   // origins and the Better Auth Vercel wildcard pattern.
@@ -52,6 +53,7 @@ function createAuth() {
     new Set([
       env.CLIENT_URL,
       env.BETTER_AUTH_URL,
+      baseURL,
       LOCAL_CLIENT_ORIGIN,
       VERCEL_CLIENT_ORIGIN,
       ...allowedOrigins,
@@ -60,7 +62,7 @@ function createAuth() {
   );
 
   return betterAuth({
-    baseURL: env.BETTER_AUTH_URL,
+    baseURL,
     secret: env.BETTER_AUTH_SECRET,
     database: mongodbAdapter(authDb),
     trustedOrigins,
@@ -141,8 +143,8 @@ function createAuth() {
     plugins: [
       jwt({
         jwt: {
-          issuer: env.BETTER_AUTH_URL,
-          audience: env.BETTER_AUTH_URL,
+          issuer: baseURL,
+          audience: baseURL,
         },
       }),
     ],

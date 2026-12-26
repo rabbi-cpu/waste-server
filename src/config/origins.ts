@@ -1,6 +1,7 @@
 import { env } from './env.js';
 
 const LOCAL_CLIENT_ORIGIN = 'http://localhost:3000';
+const PRODUCTION_CLIENT_ORIGIN = 'https://waste-client.vercel.app';
 
 function normalizeOrigin(value: string): string | null {
   const trimmed = value.trim();
@@ -42,6 +43,7 @@ export const allowedOrigins: readonly string[] = Array.from(
     [
       normalizeOrigin(env.CLIENT_URL),
       LOCAL_CLIENT_ORIGIN,
+      PRODUCTION_CLIENT_ORIGIN,
       ...splitOrigins(process.env.CLIENT_URLS),
       ...splitOrigins(process.env.FRONTEND_URL),
       ...splitOrigins(process.env.FRONTEND_URLS),
