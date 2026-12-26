@@ -32,37 +32,54 @@ export const authMongoClient: MongoClient = (authState.mongoClient ??= new Mongo
 ));
 export const authDb = authMongoClient.db();
 
+const LOCAL_CLIENT_ORIGIN = 'http://localhost:3000';
+const VERCEL_CLIENT_ORIGIN = 'https://waste-client.vercel.app';
+
 function createAuth() {
   const googleClientId = env.GOOGLE_CLIENT_ID;
   const googleClientSecret = env.GOOGLE_CLIENT_SECRET;
 
-  // Cross-site frontend/backend deployments need SameSite=None; Secure cookies.
-  // Vercel and production always use them; local HTTP dev keeps Lax cookies.
-  const useCrossSiteCookies =
-    process.env.VERCEL === '1' ||
+  // Production/Vercel deployments are served over HTTPS across domains, so
+  // cookies must be SameSite=None; Secure. Local HTTP dev uses Lax.
+  const isProd =
     process.env.NODE_ENV === 'production' ||
     env.NODE_ENV === 'production' ||
-    env.BETTER_AUTH_URL.startsWith('https://');
+    process.env.VERCEL === '1';
+
+  // The explicit required origins plus any additional configured frontend
+  // origins and the Better Auth Vercel wildcard pattern.
+  const trustedOrigins = Array.from(
+    new Set([
+      env.CLIENT_URL,
+      env.BETTER_AUTH_URL,
+      LOCAL_CLIENT_ORIGIN,
+      VERCEL_CLIENT_ORIGIN,
+      ...allowedOrigins,
+      VERCEL_TRUSTED_ORIGIN_PATTERN,
+    ]),
+  );
 
   return betterAuth({
     baseURL: env.BETTER_AUTH_URL,
     secret: env.BETTER_AUTH_SECRET,
     database: mongodbAdapter(authDb),
-    trustedOrigins: [...allowedOrigins, VERCEL_TRUSTED_ORIGIN_PATTERN],
+    trustedOrigins,
+
+    account: {
+      // State is stored in the database (verification table) and verified on
+      // callback. Skip the signed state cookie check so cross-domain OAuth
+      // redirects (Vercel frontend -> backend) don't fail with state_mismatch.
+      storeStateStrategy: 'database',
+      skipStateCookieCheck: true,
+    },
 
     advanced: {
-      defaultCookieAttributes: useCrossSiteCookies
-        ? {
-            sameSite: 'none',
-            secure: true,
-            httpOnly: true,
-            partitioned: true,
-          }
-        : {
-            sameSite: 'lax',
-            secure: false,
-            httpOnly: true,
-          },
+      useSecureCookies: isProd,
+      defaultCookieAttributes: {
+        sameSite: isProd ? 'none' : 'lax',
+        secure: isProd,
+        httpOnly: true,
+      },
     },
 
     emailAndPassword: {
