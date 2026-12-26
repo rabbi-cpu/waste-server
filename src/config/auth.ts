@@ -68,13 +68,13 @@ function createAuth() {
     rateLimit: {
       enabled: true,
       window: 60,
-      max: 100,
+      max: 200,
       // Override Better Auth's built-in 3-requests/10s rule for sign-in and
       // sign-up endpoints, which otherwise throttles repeated Google OAuth
       // attempts with HTTP 429.
       customRules: {
-        '/sign-in/**': { window: 60, max: 100 },
-        '/sign-up/**': { window: 60, max: 100 },
+        '/sign-in/**': { window: 60, max: 200 },
+        '/sign-up/**': { window: 60, max: 200 },
       },
     },
 
